@@ -168,6 +168,9 @@
 
 <script>
 "use strict";
+/* version DEV (/Repbot/dev/bestioles/) : créatures et bruit à la demande, collection gardée à part */
+const DEV=/[?&]dev\b/.test(location.search);
+if (top === self && /[?&]dev\b/.test(location.search) && /^http/.test(location.protocol)) location.replace('/Repbot/dev/bestioles/');
 /* ---------- Données : scènes et créatures originales ---------- */
 const SCENES = {
   foret:{ nom:"Clairière", desc:"Forêt paisible", zone:[58,94],
@@ -232,8 +235,8 @@ function critterSVG(s){
 
 /* ---------- Stockage (facultatif, peut échouer) ---------- */
 const store = {
-  get(k,d){ try{ const v=localStorage.getItem("bt_"+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
-  set(k,v){ try{ localStorage.setItem("bt_"+k,JSON.stringify(v)); }catch(e){} }
+  get(k,d){ try{ const v=localStorage.getItem((DEV?"bt_dev_":"bt_")+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k,v){ try{ localStorage.setItem((DEV?"bt_dev_":"bt_")+k,JSON.stringify(v)); }catch(e){} }
 };
 const $ = s=>document.querySelector(s);
 const $$ = s=>[...document.querySelectorAll(s)];
@@ -322,16 +325,17 @@ function drawStars(){
   for(let i=0;i<160;i++){ g.globalAlpha=.3+Math.random()*.7; g.fillStyle="#fff";
     g.beginPath(); g.arc(Math.random()*c.width,Math.random()*c.height,Math.random()*1.6+.3,0,7); g.fill(); }
 }
-function pickSpecies(){
+function pickSpecies(force){
+  if(force){ const l=CUSTOM.filter(c=>c.tier===force); if(l.length) return l[Math.floor(Math.random()*l.length)]; }
   const dispo=TIERS.filter(t=>CUSTOM.some(c=>c.tier===t.k));
   let r=Math.random()*dispo.reduce((a,t)=>a+t.poids,0), tier=dispo[dispo.length-1];
   for(const t of dispo){ r-=t.poids; if(r<=0){ tier=t; break; } }
   const liste=CUSTOM.filter(c=>c.tier===tier.k);
   return liste[Math.floor(Math.random()*liste.length)];
 }
-function spawn(){
+function spawn(force){
   if(crit.length>=MAXC || !CUSTOM.length) return;
-  const sp=pickSpecies(), S=SCENES[cfg.scene];
+  const sp=pickSpecies(force), S=SCENES[cfg.scene];
   const el=document.createElement("div"); el.className="cr t-"+sp.tier;
   el.innerHTML=critterSVG(sp)+`<span class="nm">${TIER[sp.tier].etoiles} ${sp.nom.replace(/[<>&]/g,"")}</span>`;
   if(sp.tier!=="commun") announce(sp);
@@ -445,6 +449,18 @@ function renderCollection(){
   $("#colN").textContent=n+" / "+CUSTOM.length;
 }
 $("#resetCol").onclick=()=>{ if(confirm("Effacer toute la collection ?")){ seen={}; store.set("seen",seen); } };
+
+/* ---------- DEV ---------- */
+if(DEV){
+  $("#home h1").append(" DEV");
+  const d=document.createElement("div");
+  d.style.cssText="position:absolute;left:12px;top:12px;z-index:20;display:flex;flex-direction:column;align-items:flex-start;gap:6px";
+  const b=(t,f)=>{ const x=document.createElement("button"); x.textContent=t; x.style.cssText="border:0;border-radius:99px;padding:9px 14px;font-weight:700;background:#D83020;color:#fff"; x.onclick=()=>f(x); d.appendChild(x); };
+  TIERS.forEach(t=>b("+ "+t.nom.replace(/s$/,""),()=>spawn(t.k)));
+  b("Bruit",x=>{ demo=true; spaceDown=!spaceDown; x.style.background=spaceDown?"#7a1408":"#D83020"; });
+  b("Vider",()=>{ while(crit.length) leaveOne(); });
+  $("#stage").appendChild(d);
+}
 
 /* ---------- Calibrage ---------- */
 function avgFor(ms){
